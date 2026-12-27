@@ -62,9 +62,8 @@ def solve_instance(U, full, masks, popc):
         if m == full:
             return 1
 
-    masks2 = [m for m, _ in items]
-    popc2 = [c for _, c in items]
-    nsubs = len(masks2)
+    masks2 = tuple(m for m, _ in items)
+    popc2 = tuple(c for _, c in items)
 
     elem_subs = [[] for _ in range(U)]
     for i, m in enumerate(masks2):
@@ -120,23 +119,30 @@ def solve_instance(U, full, masks, popc):
             uc &= ~conflict[e]
         return cnt
 
+    # locals bound in the hot loop for speed
+    _masks = masks2
+    _popc = popc2
+    _elem_subs = elem_subs
+    _best = best
+    _memo = memo
+
     def dfs(uc, used):
         if uc == 0:
-            if used < best[0]:
-                best[0] = used
+            if used < _best[0]:
+                _best[0] = used
             return
-        if used >= best[0] - 1:
+        if used >= _best[0] - 1:
             return
-        prev = memo.get(uc)
+        prev = _memo.get(uc)
         if prev is not None and used >= prev:
             return
-        memo[uc] = used
+        _memo[uc] = used
         need = lb_pack(uc)
         cnt = uc.bit_count()
         need2 = (cnt + maxsz - 1) // maxsz
         if need2 > need:
             need = need2
-        if used + need >= best[0]:
+        if used + need >= _best[0]:
             return
         best_cand = None
         t = uc
@@ -144,13 +150,13 @@ def solve_instance(U, full, masks, popc):
             b = t & -t
             e = b.bit_length() - 1
             t ^= b
-            cand = [i for i in elem_subs[e] if masks2[i] & uc]
+            cand = [i for i in _elem_subs[e] if _masks[i] & uc]
             if best_cand is None or len(cand) < len(best_cand):
                 best_cand = cand
                 if len(cand) <= 1:
                     break
         for i in best_cand:
-            dfs(uc & ~masks2[i], used + 1)
+            dfs(uc & ~_masks[i], used + 1)
 
     dfs(full, 0)
     return best[0]
